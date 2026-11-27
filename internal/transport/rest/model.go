@@ -28,6 +28,9 @@ type ModelHandler struct {
 
 // NewModelHandler creates a new REST handler for models.
 func NewModelHandler(svc ModelService, logger *zap.SugaredLogger) *ModelHandler {
+	if logger == nil {
+		logger = zap.NewNop().Sugar()
+	}
 	return &ModelHandler{
 		svc:    svc,
 		logger: logger,

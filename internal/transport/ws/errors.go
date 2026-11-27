@@ -10,4 +10,5 @@ var (
 	ErrInitGameFailed       = errors.New("failed to initialize game")
 	ErrEngineNotInitialized = errors.New("engine is not initialized")
 	ErrCalculationFailed    = errors.New("failed to calculate move")
+	ErrServerShuttingDown   = errors.New("server is shutting down")
 )
