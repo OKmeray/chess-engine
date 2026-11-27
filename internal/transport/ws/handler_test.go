@@ -216,3 +216,126 @@ func TestEngineHandler_ServeWS_ValidConnection(t *testing.T) {
 		t.Errorf("creator.recordedID = %d, want %d", creator.recordedID, 1)
 	}
 }
+
+func TestEngineHandler_Shutdown_RejectsNewAndClosesIdle(t *testing.T) {
+	logger := zap.NewNop().Sugar()
+	handler := NewEngineHandler(&mockGameCreator{finder: &mockMoveFinder{}}, logger)
+
+	srv := httptest.NewServer(http.HandlerFunc(handler.ServeWS))
+	t.Cleanup(srv.Close)
+
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	t.Cleanup(cancel)
+
+	conn := dialTestClient(t, ctx, wsURL)
+
+	handler.Shutdown()
+
+	var resp ServerMessage
+	if err := wsjson.Read(ctx, conn, &resp); err == nil {
+		t.Errorf("wsjson.Read() after shutdown error = nil, want closed connection error")
+	}
+
+	_, httpResp, dialErr := websocket.Dial(ctx, wsURL, nil)
+	if dialErr == nil {
+		t.Fatalf("Dial() after shutdown error = nil, wantErr true")
+	}
+	if httpResp == nil || httpResp.StatusCode != http.StatusServiceUnavailable {
+		gotCode := 0
+		if httpResp != nil {
+			gotCode = httpResp.StatusCode
+		}
+		t.Errorf("Dial() after shutdown status = %d, want %d", gotCode, http.StatusServiceUnavailable)
+	}
+}
+
+type cancelTrackingMoveFinder struct {
+	started   chan struct{}
+	cancelled chan struct{}
+	allowExit chan struct{}
+}
+
+func (f *cancelTrackingMoveFinder) FindBestMove(ctx context.Context, _ string, _, _ time.Duration) (string, error) {
+	close(f.started)
+	<-ctx.Done()
+	close(f.cancelled)
+	<-f.allowExit
+	return "", ctx.Err()
+}
+
+func TestEngineHandler_Shutdown_CancelsSearchAndWaits(t *testing.T) {
+	logger := zap.NewNop().Sugar()
+	finder := &cancelTrackingMoveFinder{
+		started:   make(chan struct{}),
+		cancelled: make(chan struct{}),
+		allowExit: make(chan struct{}),
+	}
+	releaseExit := sync.OnceFunc(func() {
+		close(finder.allowExit)
+	})
+	t.Cleanup(releaseExit)
+
+	handler := NewEngineHandler(&mockGameCreator{finder: finder}, logger)
+	srv := httptest.NewServer(http.HandlerFunc(handler.ServeWS))
+	t.Cleanup(srv.Close)
+
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	t.Cleanup(cancel)
+
+	conn := dialTestClient(t, ctx, wsURL)
+
+	if err := wsjson.Write(ctx, conn, ClientMessage{Type: MessageTypeInitGame}); err != nil {
+		t.Fatalf("failed to write init_game: %v", err)
+	}
+	var ready ServerMessage
+	if err := wsjson.Read(ctx, conn, &ready); err != nil {
+		t.Fatalf("failed to read ready: %v", err)
+	}
+
+	if err := wsjson.Write(ctx, conn, ClientMessage{Type: MessageTypeCalculateMove}); err != nil {
+		t.Fatalf("failed to write calculate_move: %v", err)
+	}
+
+	select {
+	case <-finder.started:
+	case <-ctx.Done():
+		t.Fatalf("timed out waiting for search to start: %v", ctx.Err())
+	}
+
+	shutdownDone := make(chan struct{})
+	go func() {
+		handler.Shutdown()
+		close(shutdownDone)
+	}()
+
+	select {
+	case <-finder.cancelled:
+	case <-ctx.Done():
+		t.Fatalf("Shutdown did not cancel active search: %v", ctx.Err())
+	}
+
+	select {
+	case <-shutdownDone:
+		t.Fatalf("Shutdown returned while FindBestMove was still unwinding")
+	default:
+	}
+
+	releaseExit()
+
+	select {
+	case <-shutdownDone:
+	case <-ctx.Done():
+		t.Fatalf("Shutdown did not exit after FindBestMove returned: %v", ctx.Err())
+	}
+}
+
+func TestEngineHandler_Shutdown_IdempotentAndNilSafe(t *testing.T) {
+	var nilHandler *EngineHandler
+	nilHandler.Shutdown()
+
+	handler := NewEngineHandler(&mockGameCreator{finder: &mockMoveFinder{}}, nil)
+	handler.Shutdown()
+	handler.Shutdown()
+}

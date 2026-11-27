@@ -312,3 +312,32 @@ func TestModelHandler_HandleListModels_NilService(t *testing.T) {
 		t.Errorf("rr.Code = %d, want %d", rr.Code, http.StatusServiceUnavailable)
 	}
 }
+
+func TestModelHandler_HandleListModels_MethodNotAllowed(t *testing.T) {
+	handler := NewModelHandler(&mockModelService{}, zap.NewNop().Sugar())
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/models", nil)
+	rr := httptest.NewRecorder()
+
+	handler.HandleListModels(rr, req)
+
+	if rr.Code != http.StatusMethodNotAllowed {
+		t.Errorf("rr.Code = %d, want %d", rr.Code, http.StatusMethodNotAllowed)
+	}
+	if got := rr.Header().Get("Allow"); got != http.MethodGet {
+		t.Errorf("Allow header = %q, want %q", got, http.MethodGet)
+	}
+}
+
+func TestNewModelHandler_NilLogger(t *testing.T) {
+	handler := NewModelHandler(&mockModelService{err: errors.New("db error")}, nil)
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/models", nil)
+	rr := httptest.NewRecorder()
+
+	handler.HandleListModels(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Errorf("rr.Code = %d, want %d", rr.Code, http.StatusInternalServerError)
+	}
+}

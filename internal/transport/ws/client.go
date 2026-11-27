@@ -3,6 +3,8 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"sync"
 	"time"
 
@@ -55,7 +57,7 @@ func (c *Client) Listen(ctx context.Context) {
 	for {
 		_, data, err := c.conn.Read(ctx)
 		if err != nil {
-			c.logger.Infow("websocket read error or disconnect", "error", err)
+			c.logDisconnect(err)
 			break
 		}
 
@@ -80,6 +82,18 @@ func (c *Client) Listen(ctx context.Context) {
 			c.logger.Warnw("unknown message type received", "type", msg.Type)
 		}
 	}
+}
+
+func (c *Client) logDisconnect(err error) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) {
+		c.logger.Info("websocket disconnected")
+		return
+	}
+	if code := websocket.CloseStatus(err); code == websocket.StatusNormalClosure || code == websocket.StatusGoingAway {
+		c.logger.Infow("websocket closed", "code", code)
+		return
+	}
+	c.logger.Warnw("websocket read error", "error", err)
 }
 
 func (c *Client) worker(ctx context.Context) {
