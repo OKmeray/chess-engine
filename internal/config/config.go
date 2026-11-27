@@ -2,27 +2,29 @@ package config
 
 import (
 	"fmt"
+	"runtime"
 	"time"
 
 	"github.com/OKmeray/chess-engine/internal/env"
 )
 
-// Config holds the complete configuration for the application
+// Config holds the complete configuration for the application.
 type Config struct {
 	Server ServerConfig
 	DB     DBConfig
 	Engine EngineConfig
 }
 
-// ServerConfig defines the HTTP server network and timeout parameters.
+// ServerConfig defines the HTTP server network, timeout, and WebSocket parameters.
 type ServerConfig struct {
-	Addr            string
-	Env             string
-	WriteTimeout    time.Duration
-	ReadTimeout     time.Duration
-	IdleTimeout     time.Duration
-	ShutdownTimeout time.Duration
-	CacheTTL        time.Duration
+	Addr             string
+	Env              string
+	WriteTimeout     time.Duration
+	ReadTimeout      time.Duration
+	IdleTimeout      time.Duration
+	ShutdownTimeout  time.Duration
+	CacheTTL         time.Duration
+	WSAllowedOrigins []string
 }
 
 // DBConfig defines connection pool parameters for PostgreSQL.
@@ -33,10 +35,24 @@ type DBConfig struct {
 	MaxIdleTime  time.Duration
 }
 
-// EngineConfig defines resource limits for the search engine.
+// EngineConfig defines runtime paths and resource limits for the search engine.
 type EngineConfig struct {
-	MaxNodes   int
-	NumWorkers int
+	ONNXLibPath  string
+	MaxNodes     int
+	NumWorkers   int
+	MinimaxDepth int
+}
+
+// DefaultONNXLibPath returns the platform-default ONNX Runtime shared library name.
+func DefaultONNXLibPath() string {
+	switch runtime.GOOS {
+	case "windows":
+		return "onnxruntime.dll"
+	case "darwin":
+		return "libonnxruntime.dylib"
+	default:
+		return "libonnxruntime.so"
+	}
 }
 
 // Load reads environment variables and constructs the complete application configuration.
@@ -46,8 +62,9 @@ func Load() (Config, error) {
 	dbHost := env.GetString("POSTGRES_HOST", "localhost")
 	dbPort := env.GetString("POSTGRES_PORT", "5433")
 	dbName := env.GetString("POSTGRES_DB", "chess_engine")
+	dbSSLMode := env.GetString("POSTGRES_SSLMODE", "disable")
 
-	dsn := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", dbUser, dbPass, dbHost, dbPort, dbName)
+	dsn := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s", dbUser, dbPass, dbHost, dbPort, dbName, dbSSLMode)
 
 	maxOpenConns, err := env.GetInt("DB_MAX_OPEN_CONNS", 30)
 	if err != nil {
@@ -92,6 +109,8 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("invalid CACHE_TTL: %w", err)
 	}
 
+	wsAllowedOrigins := env.GetStringSlice("WS_ALLOWED_ORIGINS", []string{"localhost:*", "127.0.0.1:*"})
+
 	maxNodes, err := env.GetInt("MCTS_MAX_NODES", 1000000)
 	if err != nil {
 		return Config{}, fmt.Errorf("invalid MCTS_MAX_NODES: %w", err)
@@ -102,15 +121,26 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("invalid MCTS_NUM_WORKERS: %w", err)
 	}
 
+	minimaxDepth, err := env.GetInt("MINIMAX_DEPTH", 10)
+	if err != nil {
+		return Config{}, fmt.Errorf("invalid MINIMAX_DEPTH: %w", err)
+	}
+	if minimaxDepth <= 0 {
+		return Config{}, fmt.Errorf("invalid MINIMAX_DEPTH: expected positive integer, got %d", minimaxDepth)
+	}
+
+	onnxLibPath := env.GetString("ONNX_LIB_PATH", DefaultONNXLibPath())
+
 	return Config{
 		Server: ServerConfig{
-			Addr:            addr,
-			Env:             srvEnv,
-			WriteTimeout:    writeTimeout,
-			ReadTimeout:     readTimeout,
-			IdleTimeout:     idleTimeout,
-			ShutdownTimeout: shutdownTimeout,
-			CacheTTL:        cacheTTL,
+			Addr:             addr,
+			Env:              srvEnv,
+			WriteTimeout:     writeTimeout,
+			ReadTimeout:      readTimeout,
+			IdleTimeout:      idleTimeout,
+			ShutdownTimeout:  shutdownTimeout,
+			CacheTTL:         cacheTTL,
+			WSAllowedOrigins: wsAllowedOrigins,
 		},
 		DB: DBConfig{
 			DSN:          dsn,
@@ -119,8 +149,10 @@ func Load() (Config, error) {
 			MaxIdleTime:  maxIdleTime,
 		},
 		Engine: EngineConfig{
-			MaxNodes:   maxNodes,
-			NumWorkers: numWorkers,
+			ONNXLibPath:  onnxLibPath,
+			MaxNodes:     maxNodes,
+			NumWorkers:   numWorkers,
+			MinimaxDepth: minimaxDepth,
 		},
 	}, nil
 }
