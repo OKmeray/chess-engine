@@ -19,6 +19,12 @@ func (m *mockModelService) List(_ context.Context, _, _ int) ([]domain.NNModel, 
 	return []domain.NNModel{}, 0, nil
 }
 
+type mockPinger struct{}
+
+func (m *mockPinger) PingContext(_ context.Context) error {
+	return nil
+}
+
 type mockGameCreator struct{}
 
 func (m *mockGameCreator) CreateGame(_ context.Context, _ usecase.EngineType, _ int) (usecase.MoveFinder, error) {
@@ -51,6 +57,21 @@ func TestNewRouter(t *testing.T) {
 		mux.ServeHTTP(wsRR, wsReq)
 		if wsRR.Code != http.StatusUpgradeRequired {
 			t.Errorf("WS route /ws/game: got %d, want %d", wsRR.Code, http.StatusUpgradeRequired)
+		}
+	})
+
+	t.Run("MountsHealthHandler", func(t *testing.T) {
+		mux := NewRouter(RouterConfig{
+			HealthHandler: rest.NewHealthHandler(&mockPinger{}, logger),
+		})
+
+		for _, path := range []string{"/healthz", "/readyz"} {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+			rr := httptest.NewRecorder()
+			mux.ServeHTTP(rr, req)
+			if rr.Code != http.StatusOK {
+				t.Errorf("GET %s status = %d, want %d", path, rr.Code, http.StatusOK)
+			}
 		}
 	})
 
