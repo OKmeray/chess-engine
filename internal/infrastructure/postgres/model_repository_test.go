@@ -47,7 +47,7 @@ func setupTestDB(t *testing.T) (*ModelRepository, func()) {
 		t.Fatalf("failed to build connection string: %v", err)
 	}
 
-	db, err := New(connStr, 5, 5, 5*time.Minute)
+	db, err := New(ctx, connStr, 5, 5, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("failed to open database connection pool: %v", err)
 	}
@@ -225,7 +225,7 @@ func TestModelRepository_List(t *testing.T) {
 
 func TestPostgres_New_FailsOnBadConnectionString(t *testing.T) {
 	invalidConn := "invalid-conn-string"
-	_, err := New(invalidConn, 1, 1, time.Second)
+	_, err := New(t.Context(), invalidConn, 1, 1, time.Second)
 	if err == nil {
 		t.Errorf("New(%q) error = %v, wantErr %v", invalidConn, err, true)
 	}
