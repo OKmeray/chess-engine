@@ -18,7 +18,7 @@ type Config struct {
 // ServerConfig defines the HTTP server network, timeout, and WebSocket parameters.
 type ServerConfig struct {
 	Addr             string
-	Env              string
+	Env              Environment
 	WriteTimeout     time.Duration
 	ReadTimeout      time.Duration
 	IdleTimeout      time.Duration
@@ -42,6 +42,15 @@ type EngineConfig struct {
 	NumWorkers   int
 	MinimaxDepth int
 }
+
+// Environment identifies the deployment environment selected by ENV.
+type Environment string
+
+// Supported Environment values.
+const (
+	EnvDevelopment Environment = "development"
+	EnvProduction  Environment = "production"
+)
 
 // DefaultONNXLibPath returns the platform-default ONNX Runtime shared library name.
 func DefaultONNXLibPath() string {
@@ -82,7 +91,10 @@ func Load() (Config, error) {
 	}
 
 	addr := ":" + env.GetString("PORT", "8080")
-	srvEnv := env.GetString("ENV", "development")
+	srvEnv := Environment(env.GetString("ENV", string(EnvDevelopment)))
+	if srvEnv != EnvDevelopment && srvEnv != EnvProduction {
+		return Config{}, fmt.Errorf("invalid ENV: expected %q or %q, got %q", EnvDevelopment, EnvProduction, srvEnv)
+	}
 
 	writeTimeout, err := env.GetDuration("WRITE_TIMEOUT", time.Second*30)
 	if err != nil {

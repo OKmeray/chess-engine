@@ -26,6 +26,9 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.Server.Addr != wantAddr {
 		t.Errorf("Load() Addr = %v, want %v", cfg.Server.Addr, wantAddr)
 	}
+	if cfg.Server.Env != config.EnvDevelopment {
+		t.Errorf("Load() Env = %q, want %q", cfg.Server.Env, config.EnvDevelopment)
+	}
 	if cfg.DB.MaxOpenConns != wantMaxOpen {
 		t.Errorf("Load() MaxOpenConns = %v, want %v", cfg.DB.MaxOpenConns, wantMaxOpen)
 	}
@@ -61,6 +64,7 @@ func TestLoad_CustomEnv(t *testing.T) {
 	wantDSN := fmt.Sprintf("postgres://%s:postgres@localhost:5433/%s?sslmode=%s", user, db, sslMode)
 
 	t.Setenv("PORT", port)
+	t.Setenv("ENV", string(config.EnvProduction))
 	t.Setenv("MCTS_NUM_WORKERS", strconv.Itoa(workers))
 	t.Setenv("MINIMAX_DEPTH", strconv.Itoa(minimaxDepth))
 	t.Setenv("ONNX_LIB_PATH", onnxLibPath)
@@ -77,6 +81,9 @@ func TestLoad_CustomEnv(t *testing.T) {
 
 	if cfg.Server.Addr != wantAddr {
 		t.Errorf("Load() Addr = %v, want %v", cfg.Server.Addr, wantAddr)
+	}
+	if cfg.Server.Env != config.EnvProduction {
+		t.Errorf("Load() Env = %q, want %q", cfg.Server.Env, config.EnvProduction)
 	}
 	if cfg.Engine.NumWorkers != workers {
 		t.Errorf("Load() NumWorkers = %v, want %v", cfg.Engine.NumWorkers, workers)
@@ -116,6 +123,8 @@ func TestLoad_InvalidEnv(t *testing.T) {
 		{key: "MINIMAX_DEPTH", value: "invalid_int"},
 		{key: "MINIMAX_DEPTH", value: "0"},
 		{key: "MINIMAX_DEPTH", value: "-1"},
+		{key: "ENV", value: "prodution"},
+		{key: "ENV", value: "Production"},
 	}
 
 	for _, tt := range tests {
