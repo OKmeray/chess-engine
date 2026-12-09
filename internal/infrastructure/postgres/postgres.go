@@ -9,7 +9,7 @@ import (
 )
 
 // New establishes and verifies a PostgreSQL connection pool with the provided configuration
-func New(addr string, maxOpenConns, maxIdleConns int, maxIdleTime time.Duration) (*sql.DB, error) {
+func New(ctx context.Context, addr string, maxOpenConns, maxIdleConns int, maxIdleTime time.Duration) (*sql.DB, error) {
 	db, err := sql.Open("pgx", addr)
 	if err != nil {
 		return nil, err
@@ -19,10 +19,11 @@ func New(addr string, maxOpenConns, maxIdleConns int, maxIdleTime time.Duration)
 	db.SetMaxIdleConns(maxIdleConns)
 	db.SetConnMaxIdleTime(maxIdleTime)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	if err = db.PingContext(ctx); err != nil {
+	if err = db.PingContext(pingCtx); err != nil {
+		_ = db.Close()
 		return nil, err
 	}
 
