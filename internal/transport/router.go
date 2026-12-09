@@ -10,6 +10,7 @@ import (
 // RouterConfig bundles the transport handlers required to mount all HTTP endpoints.
 type RouterConfig struct {
 	ModelHandler  *rest.ModelHandler
+	HealthHandler *rest.HealthHandler
 	EngineHandler *ws.EngineHandler
 }
 
@@ -19,6 +20,9 @@ func NewRouter(cfg RouterConfig) *http.ServeMux {
 
 	if cfg.ModelHandler != nil {
 		cfg.ModelHandler.RegisterRoutes(mux)
+	}
+	if cfg.HealthHandler != nil {
+		cfg.HealthHandler.RegisterRoutes(mux)
 	}
 	if cfg.EngineHandler != nil {
 		cfg.EngineHandler.RegisterRoutes(mux)
