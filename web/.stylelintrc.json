@@ -1,0 +1,10 @@
+{
+  "extends": ["stylelint-config-standard", "stylelint-config-css-modules"],
+  "rules": {
+    "unit-disallowed-list": [["px"], { "message": "Use rem instead of px (see CLAUDE.md)" }],
+    "selector-class-pattern": [
+      "^[a-z][a-zA-Z0-9]*$",
+      { "message": "Use camelCase class names for CSS Modules" }
+    ]
+  }
+}
