@@ -9,7 +9,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
-	github.com/yalue/onnxruntime_go v1.11.0
+	github.com/yalue/onnxruntime_go v1.38.0
 	go.uber.org/zap v1.28.0
 	golang.org/x/sync v0.25.0
 )
