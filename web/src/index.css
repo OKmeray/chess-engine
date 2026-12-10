@@ -1,0 +1,56 @@
+:root {
+  /* Fluid root font-size based on viewport width (1920px standard: 16px / 1920px * 100 = 0.8333vw) */
+
+  /* Clamped to maintain usability on mobile and ultrawide displays */
+  font-size: clamp(0.75rem, 0.8333vw, 1.25rem);
+
+  /* Modern Light Theme Palette */
+  --bg-primary: #f5f6fa;
+  --bg-secondary: #fff;
+  --bg-card: #fff;
+  --bg-card-hover: #f1f5f9;
+  --border-color: #e2e8f0;
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+
+  /* Wooden Chessboard Palette */
+  --wood-dark: #b58863;
+  --wood-light: #f0d9b5;
+  --wood-border: #754825;
+  --wood-border-dark: #583315;
+  --wood-shadow: rgb(74 44 21 / 22%);
+  --font-sans:
+    -apple-system, blinkmacsystemfont, 'Segoe UI', roboto, oxygen, ubuntu, cantarell, sans-serif;
+  --font-mono: ui-monospace, sfmono-regular, menlo, monaco, consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
