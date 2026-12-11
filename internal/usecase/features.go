@@ -4,9 +4,24 @@ import (
 	"github.com/OKmeray/chess-engine/internal/domain/engine"
 )
 
-// ExtractTransformerFeatures populates a pre-allocated slice of 1280 floats (64 * 20)
+const (
+	numSquares  = 64
+	numFeatures = 20
+)
+
+// ExtractTransformerFeatures populates a pre-allocated slice of 1280 floats in [64, 20] layout.
 func ExtractTransformerFeatures(pos *engine.Position, out []float32) {
-	_ = out[1279] // ensures out has at least a length of 1280, otherwise panics
+	extractFeatures(pos, out, numFeatures, 1)
+}
+
+// ExtractCNNFeatures populates a pre-allocated slice of 1280 floats in [20, 8, 8] layout.
+func ExtractCNNFeatures(pos *engine.Position, out []float32) {
+	extractFeatures(pos, out, 1, numSquares)
+}
+
+// extractFeatures writes feature f of square sq to out[sq*sqStride + f*featStride].
+func extractFeatures(pos *engine.Position, out []float32, sqStride, featStride int) {
+	_ = out[numSquares*numFeatures-1] // bounds check once, so the loop below needs none
 
 	mirror := pos.SideToMove == engine.Black
 
@@ -55,13 +70,13 @@ func ExtractTransformerFeatures(pos *engine.Position, out []float32) {
 		f13 = 1.0
 	}
 
-	for sq := range 64 {
+	for sq := range numSquares {
 		srcSq := sq
 		if mirror {
 			srcSq = (7-sq/8)*8 + sq%8
 		}
 
-		offset := sq * 20
+		base := sq * sqStride
 
 		// features 0-11: pieces
 		for bi := range 12 {
@@ -72,34 +87,34 @@ func ExtractTransformerFeatures(pos *engine.Position, out []float32) {
 
 			bb := uint64(pos.Pieces[srcBi])
 			if ((bb >> srcSq) & 1) != 0 {
-				out[offset+bi] = 1.0
+				out[base+bi*featStride] = 1.0
 			} else {
-				out[offset+bi] = 0.0
+				out[base+bi*featStride] = 0.0
 			}
 		}
 
 		// features 12-13: position repetition
-		out[offset+12] = f12
-		out[offset+13] = f13
+		out[base+12*featStride] = f12
+		out[base+13*featStride] = f13
 
 		// features 14-17: castling
-		out[offset+14] = wsc
-		out[offset+15] = wlc
-		out[offset+16] = bsc
-		out[offset+17] = blc
+		out[base+14*featStride] = wsc
+		out[base+15*featStride] = wlc
+		out[base+16*featStride] = bsc
+		out[base+17*featStride] = blc
 
 		// feature 18: en passant
 		if epSq != int(engine.NoSquare) && sq == epSq {
-			out[offset+18] = 1.0
+			out[base+18*featStride] = 1.0
 		} else {
-			out[offset+18] = 0.0
+			out[base+18*featStride] = 0.0
 		}
 
 		// feature 19: halfmove binary bit
 		if ((halfMoves >> (63 - sq)) & 1) != 0 {
-			out[offset+19] = 1.0
+			out[base+19*featStride] = 1.0
 		} else {
-			out[offset+19] = 0.0
+			out[base+19*featStride] = 0.0
 		}
 	}
 }

@@ -241,3 +241,41 @@ func TestExtractTransformerFeatures_Repetitions(t *testing.T) {
 		})
 	}
 }
+
+func TestExtractCNNFeatures_MatchesTransformerTranspose(t *testing.T) {
+	fens := []string{
+		"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+		"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 42 12",
+		"r3k2r/8/8/8/8/8/8/R3K2R b Kq - 15 20",
+	}
+
+	trOut := make([]float32, 1280)
+	cnnOut := make([]float32, 1280)
+
+	for _, fen := range fens {
+		t.Run(fen, func(t *testing.T) {
+			pos, err := engine.ParseFEN(fen)
+			if err != nil {
+				t.Fatalf("failed to parse FEN %q: %v", fen, err)
+			}
+
+			for i := range cnnOut {
+				// A sentinel no feature produces, so an unwritten slot fails the comparison
+				cnnOut[i] = -9.0
+			}
+
+			ExtractTransformerFeatures(pos, trOut)
+			ExtractCNNFeatures(pos, cnnOut)
+
+			for feat := range 20 {
+				for sq := range 64 {
+					got := cnnOut[feat*64+sq]
+					want := trOut[sq*20+feat]
+					if got != want {
+						t.Fatalf("in feat=%d,sq=%d: CNN = %f, want %f", feat, sq, got, want)
+					}
+				}
+			}
+		})
+	}
+}

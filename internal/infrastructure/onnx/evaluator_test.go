@@ -187,3 +187,77 @@ func TestEvaluator_EvaluateBatch_SessionFailure(t *testing.T) {
 		t.Errorf("EvaluateBatch() error = nil, wantErr %v", true)
 	}
 }
+
+func TestDetectInputLayout(t *testing.T) {
+	tests := []struct {
+		name    string
+		dims    []int64
+		want    inputLayout
+		wantErr bool
+	}{
+		{
+			name: "transformer layout",
+			dims: []int64{-1, numSquares, numFeatures},
+			want: layoutTransformer,
+		},
+		{
+			name: "cnn layout",
+			dims: []int64{-1, numFeatures, boardDim, boardDim},
+			want: layoutCNN,
+		},
+		{
+			name:    "unsupported shape",
+			dims:    []int64{-1, 8, 8, 20},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := detectInputLayout(tt.dims)
+			if tt.wantErr {
+				if !errors.Is(err, ErrUnsupportedInputShape) {
+					t.Errorf("detectInputLayout(%v) error = %v, wantErr %v", tt.dims, err, ErrUnsupportedInputShape)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("detectInputLayout(%v): unexpected error: %v", tt.dims, err)
+			}
+			if got != tt.want {
+				t.Errorf("detectInputLayout(%v) = %v, want %v", tt.dims, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestEvaluator_EvaluateBatch_CNNModel(t *testing.T) {
+	initTestEnvironment(t)
+
+	modelPath, _ := filepath.Abs(filepath.Join("testdata", "test_cnn.onnx"))
+
+	evaluator, err := NewEvaluator(modelPath)
+	if err != nil {
+		t.Fatalf("NewEvaluator(%q): unexpected error: %v", modelPath, err)
+	}
+	defer evaluator.Close()
+
+	if evaluator.layout != layoutCNN {
+		t.Errorf("evaluator.layout = %v, want %v", evaluator.layout, layoutCNN)
+	}
+
+	positions := []engine.Position{*engine.NewPosition(), *engine.NewPosition()}
+	policies, values, err := evaluator.EvaluateBatch(positions)
+	if err != nil {
+		t.Fatalf("EvaluateBatch(): unexpected error: %v", err)
+	}
+	if len(policies) != len(positions) {
+		t.Errorf("Len(policies): got %d, want %d", len(policies), len(positions))
+	}
+	if len(values) != len(positions) {
+		t.Errorf("Len(values): got %d, want %d", len(values), len(positions))
+	}
+	if len(policies[0]) != policyDim {
+		t.Errorf("Len(policies[0]): got %d, want %d", len(policies[0]), policyDim)
+	}
+}
