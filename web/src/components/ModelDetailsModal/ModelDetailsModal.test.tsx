@@ -118,4 +118,11 @@ describe('ModelDetailsModal', () => {
     await userEvent.keyboard('{Escape}')
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it('blocks playing a model that is still downloading', () => {
+    renderModal(makeModel(1, {}, { available: false }))
+
+    expect(screen.getByRole('button', { name: 'Модель завантажується' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: 'Грати з моделлю' })).not.toBeInTheDocument()
+  })
 })

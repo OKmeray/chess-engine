@@ -188,6 +188,8 @@ export function ModelsPage() {
                       <span className={styles.cardBadge}>{m.name || `ID: ${m.id}`}</span>
                     </div>
 
+                    {!m.available && <span className={styles.pendingBadge}>Завантажується…</span>}
+
                     <div className={styles.metricsGrid}>
                       <div className={styles.metricItem}>
                         <span className={styles.metricLabel}>Точність Top-1</span>
@@ -213,13 +215,19 @@ export function ModelsPage() {
                   </button>
 
                   <div className={styles.cardActions}>
-                    <Link
-                      to="/play"
-                      state={{ engineType: 'mcts', modelId: m.id }}
-                      className={styles.playButton}
-                    >
-                      Грати з моделлю
-                    </Link>
+                    {m.available ? (
+                      <Link
+                        to="/play"
+                        state={{ engineType: 'mcts', modelId: m.id }}
+                        className={styles.playButton}
+                      >
+                        Грати з моделлю
+                      </Link>
+                    ) : (
+                      <button type="button" className={styles.playButton} disabled>
+                        Модель завантажується
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={styles.detailsButton}

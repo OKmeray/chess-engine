@@ -1,7 +1,7 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeModel } from '../test/fixtures'
-import { useModels } from './useModels'
+import { MODELS_POLL_INTERVAL_MS, useModels } from './useModels'
 
 function stubFetch(impl: (url: string, init?: RequestInit) => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -14,6 +14,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -85,5 +86,28 @@ describe('useModels', () => {
 
     expect(signal?.aborted).toBe(true)
     expect(result.current.error).toBeNull()
+  })
+
+  it('refetches while a model is downloading and stops once all are available', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let calls = 0
+    const fetchMock = stubFetch(() => {
+      calls++
+      const model = makeModel(1, {}, { available: calls > 1 })
+      return Promise.resolve(jsonResponse({ data: [model], total: 1, limit: 100, skip: 0 }))
+    })
+
+    const { result } = renderHook(() => useModels())
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(result.current.models[0]?.available).toBe(false)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await act(() => vi.advanceTimersByTimeAsync(MODELS_POLL_INTERVAL_MS))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.models[0]?.available).toBe(true)
+    expect(result.current.isLoading).toBe(false)
+
+    await act(() => vi.advanceTimersByTimeAsync(MODELS_POLL_INTERVAL_MS * 3))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

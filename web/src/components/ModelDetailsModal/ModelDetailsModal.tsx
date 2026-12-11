@@ -129,13 +129,19 @@ export function ModelDetailsModal({ model, onClose }: ModelDetailsModalProps) {
         </div>
 
         <div className={styles.modalFooter}>
-          <Link
-            to="/play"
-            state={{ engineType: 'mcts', modelId: model.id }}
-            className={styles.playButton}
-          >
-            Грати з моделлю
-          </Link>
+          {model.available ? (
+            <Link
+              to="/play"
+              state={{ engineType: 'mcts', modelId: model.id }}
+              className={styles.playButton}
+            >
+              Грати з моделлю
+            </Link>
+          ) : (
+            <button type="button" className={styles.playButton} disabled>
+              Модель завантажується
+            </button>
+          )}
         </div>
       </div>
     </div>
