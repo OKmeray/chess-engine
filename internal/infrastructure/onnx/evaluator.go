@@ -9,19 +9,28 @@ import (
 	ort "github.com/yalue/onnxruntime_go"
 )
 
+type inputLayout int
+
+const (
+	layoutTransformer inputLayout = iota
+	layoutCNN
+)
+
 // Evaluator implements usecase.Evaluator using the ONNX Runtime C-API.
 type Evaluator struct {
 	session    *ort.DynamicAdvancedSession
+	layout     inputLayout
 	inputName  string
 	policyName string
 	valueName  string
 }
 
 const (
-	inputDim1 = 64
-	inputDim2 = 20
-	policyDim = 4864
-	valueDim  = 1
+	numSquares  = 64
+	numFeatures = 20
+	boardDim    = 8
+	policyDim   = 4864
+	valueDim    = 1
 )
 
 var (
@@ -29,6 +38,8 @@ var (
 	ErrNotInitialized = errors.New("ONNX Runtime environment is not initialized")
 	// ErrNoInputs indicates the loaded ONNX model does not have any input nodes.
 	ErrNoInputs = errors.New("model has no inputs")
+	// ErrUnsupportedInputShape indicates the loaded ONNX model input tensor shape is unsupported.
+	ErrUnsupportedInputShape = errors.New("unsupported model input shape")
 )
 
 // EvaluatorOption configures the underlying ONNX runtime session.
@@ -89,6 +100,10 @@ func NewEvaluator(modelPath string, opts ...EvaluatorOption) (*Evaluator, error)
 		return nil, ErrNoInputs
 	}
 	inputName := inputs[0].Name
+	layout, err := detectInputLayout(inputs[0].Dimensions)
+	if err != nil {
+		return nil, err
+	}
 
 	session, err := ort.NewDynamicAdvancedSession(
 		modelPath,
@@ -102,10 +117,37 @@ func NewEvaluator(modelPath string, opts ...EvaluatorOption) (*Evaluator, error)
 
 	return &Evaluator{
 		session:    session,
+		layout:     layout,
 		inputName:  inputName,
 		policyName: "policy",
 		valueName:  "value",
 	}, nil
+}
+
+func detectInputLayout(dims []int64) (inputLayout, error) {
+	if len(dims) == 3 && dims[1] == numSquares && dims[2] == numFeatures {
+		return layoutTransformer, nil
+	}
+	if len(dims) == 4 && dims[1] == numFeatures && dims[2] == boardDim && dims[3] == boardDim {
+		return layoutCNN, nil
+	}
+	return 0, fmt.Errorf("%w: expected [-1 %d %d] or [-1 %d %d %d], got %v",
+		ErrUnsupportedInputShape, numSquares, numFeatures, numFeatures, boardDim, boardDim, dims)
+}
+
+func (e *Evaluator) inputShape(batchSize int) []int64 {
+	if e.layout == layoutCNN {
+		return []int64{int64(batchSize), numFeatures, boardDim, boardDim}
+	}
+	return []int64{int64(batchSize), numSquares, numFeatures}
+}
+
+func (e *Evaluator) extractFeatures(pos *engine.Position, out []float32) {
+	if e.layout == layoutCNN {
+		usecase.ExtractCNNFeatures(pos, out)
+		return
+	}
+	usecase.ExtractTransformerFeatures(pos, out)
 }
 
 // Close destroys the ONNX session and frees associated C memory.
@@ -124,16 +166,16 @@ func (e *Evaluator) EvaluateBatch(positions []engine.Position) (policies [][]flo
 		return nil, nil, nil
 	}
 
-	inputSize := batchSize * inputDim1 * inputDim2
+	posSize := numSquares * numFeatures
+	inputSize := batchSize * posSize
 	inputData := make([]float32, inputSize)
 
 	for i := range batchSize {
-		offset := i * inputDim1 * inputDim2
-		usecase.ExtractTransformerFeatures(&positions[i], inputData[offset:offset+(inputDim1*inputDim2)])
+		offset := i * posSize
+		e.extractFeatures(&positions[i], inputData[offset:offset+posSize])
 	}
 
-	inputShape := []int64{int64(batchSize), inputDim1, inputDim2}
-	inputTensor, err := ort.NewTensor(inputShape, inputData)
+	inputTensor, err := ort.NewTensor(e.inputShape(batchSize), inputData)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create input tensor: %w", err)
 	}
