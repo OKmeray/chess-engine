@@ -21,6 +21,7 @@ type NNModel struct {
 	Path      string         `json:"path"`
 	Details   NNModelDetails `json:"details"`
 	IsActive  bool           `json:"is_active"`
+	Available bool           `json:"available"`
 	CreatedAt time.Time      `json:"created_at"`
 }
 

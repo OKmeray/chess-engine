@@ -3,6 +3,8 @@ package onnx
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -321,5 +323,30 @@ func TestManager_Get_DefaultActiveModel_FetcherError(t *testing.T) {
 	}
 	if !errors.Is(err, domain.ErrModelNotFound) {
 		t.Errorf("Get(%d) wrapped error = %v, wantErr %v", domain.ActiveModelSentinelID, err, domain.ErrModelNotFound)
+	}
+}
+
+func TestFileExists(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "model.onnx")
+	if err := os.WriteFile(file, []byte("onnx"), 0o600); err != nil {
+		t.Fatalf("failed to write model file: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{"regular file", file, true},
+		{"missing file", filepath.Join(dir, "missing.onnx"), false},
+		{"directory", dir, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FileExists(tt.path); got != tt.want {
+				t.Errorf("FileExists(%q) = %v, want %v", tt.path, got, tt.want)
+			}
+		})
 	}
 }

@@ -76,7 +76,7 @@ func New(ctx context.Context, cfg config.Config, logger *zap.SugaredLogger) (_ *
 		cfg.Engine.MinimaxDepth,
 	)
 
-	modelHandler := rest.NewModelHandler(modelRepository, logger)
+	modelHandler := rest.NewModelHandler(usecase.NewModelCatalog(modelRepository, onnx.FileExists), logger)
 	wsHandler := ws.NewEngineHandler(gameCreator, logger, cfg.Server.WSAllowedOrigins...)
 	healthHandler := rest.NewHealthHandler(db, logger)
 
