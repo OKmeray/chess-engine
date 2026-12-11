@@ -1,0 +1,9 @@
+.git
+.env
+bin/
+matches/
+models/
+tools/
+web/
+*.dll
+*.pdf
