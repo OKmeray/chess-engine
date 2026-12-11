@@ -647,8 +647,9 @@ export function PlayPage() {
                   </option>
                 ) : (
                   models.map((m) => (
-                    <option key={m.id} value={m.id}>
+                    <option key={m.id} value={m.id} disabled={!m.available}>
                       Модель №{m.id} {m.name ? `(${m.name})` : ''}
+                      {m.available ? '' : ' — завантажується'}
                     </option>
                   ))
                 )}

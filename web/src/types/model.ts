@@ -44,6 +44,7 @@ export interface NNModel {
   path: string
   details: NNModelDetails | string
   is_active: boolean
+  available: boolean
   created_at: string
 }
 

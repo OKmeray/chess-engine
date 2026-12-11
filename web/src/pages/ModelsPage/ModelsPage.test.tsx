@@ -173,4 +173,15 @@ describe('ModelsPage', () => {
 
     expect(readLocation()).toEqual({ pathname: '/play', state: { engineType: 'mcts', modelId: 1 } })
   })
+
+  it('marks a model that is still downloading and blocks playing it', () => {
+    renderPage([makeModel(1), makeModel(2, {}, { available: false })])
+    const [ready, pending] = screen.getAllByRole('article')
+    if (!ready || !pending) throw new Error('expected two model cards')
+
+    expect(within(ready).queryByText('Завантажується…')).not.toBeInTheDocument()
+    expect(within(pending).getByText('Завантажується…')).toBeInTheDocument()
+    expect(within(pending).getByRole('button', { name: 'Модель завантажується' })).toBeDisabled()
+    expect(within(pending).queryByRole('link', { name: 'Грати з моделлю' })).not.toBeInTheDocument()
+  })
 })

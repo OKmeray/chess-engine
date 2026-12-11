@@ -202,6 +202,17 @@ describe('PlayPage', () => {
       expect(engineOptions().modelId).toBe(4)
     })
 
+    it('disables models that are still downloading', () => {
+      renderPage({
+        models: [makeModel(3, {}, { is_active: true }), makeModel(4, {}, { available: false })],
+      })
+
+      expect(screen.getByRole('option', { name: /model_3/ })).toBeEnabled()
+      expect(
+        screen.getByRole('option', { name: 'Модель №4 (model_4) — завантажується' }),
+      ).toBeDisabled()
+    })
+
     it('shows a loading option while models load', () => {
       renderPage({ isLoadingModels: true })
       expect(screen.getByRole('option', { name: 'Завантаження моделей...' })).toBeInTheDocument()

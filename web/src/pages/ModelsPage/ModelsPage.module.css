@@ -210,6 +210,16 @@
   font-weight: 600;
 }
 
+.pendingBadge {
+  align-self: flex-start;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  background-color: rgb(217 119 6 / 12%);
+  color: #b45309;
+  font-weight: 600;
+}
+
 .metricsGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -263,6 +273,14 @@
 
 .playButton:hover {
   background-color: var(--accent-hover);
+}
+
+.playButton:disabled {
+  border: none;
+  font-family: inherit;
+  background-color: var(--accent);
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .detailsButton {
