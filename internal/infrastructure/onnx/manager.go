@@ -3,6 +3,7 @@ package onnx
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"sync"
 
@@ -93,4 +94,10 @@ func (m *Manager) CloseAll() {
 		eval.Close()
 		delete(m.loaded, id)
 	}
+}
+
+// FileExists reports whether a regular file exists at path.
+func FileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
