@@ -3,25 +3,25 @@
 # Usage: scripts/fetch-onnxruntime.sh [destination-dir]  (default: repository root; FORCE=1 re-downloads)
 set -euo pipefail
 
-ORT_VERSION="1.28.0"
+ORT_VERSION="1.31.1"
 DEST_DIR="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64)
     asset="onnxruntime-linux-x64-${ORT_VERSION}.tgz"
-    sha256="a3e1b79d7bb1bf09696ce675f49e4064e6c81f6202b8225624fff0e93f8d6407"
+    sha256="c849e36a1ef3e22d4ff217b9d1ce4a3cf5b9467b975610913ae959ad5b16bdc9"
     lib="libonnxruntime.so.${ORT_VERSION}"
     out="libonnxruntime.so"
     ;;
   Linux-aarch64 | Linux-arm64)
     asset="onnxruntime-linux-aarch64-${ORT_VERSION}.tgz"
-    sha256="e15ff8b5d85afe6c144d97c6fd432254bf76a219daaf17658087d6ecb3e8f0bb"
+    sha256="5317505e2da99be65f8e2775ba3c2afd6d2961fd78aba1bd8f56159f48820c78"
     lib="libonnxruntime.so.${ORT_VERSION}"
     out="libonnxruntime.so"
     ;;
   Darwin-arm64)
     asset="onnxruntime-osx-arm64-${ORT_VERSION}.tgz"
-    sha256="1268b359718099bde2cedb55787f182a130067bc4f31e8c88478c445b850d3d8"
+    sha256="2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f"
     lib="libonnxruntime.${ORT_VERSION}.dylib"
     out="libonnxruntime.dylib"
     ;;
